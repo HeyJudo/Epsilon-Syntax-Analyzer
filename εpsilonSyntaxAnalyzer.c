@@ -146,6 +146,8 @@ static const char *tokenName[TOKEN_TYPE_COUNT] = {
 #define TREE_PIPE "\xE2\x94\x82   "
 #define TREE_SPACE "    "
 #define TREE_ARROW " \xE2\x86\x92 "
+#define DONE_RULE "\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90"
+#define DONE_CHECK "\xE2\x9C\x93"
 
 #define ROW_MAX 4096
 #define LEXEME_MAX 128
@@ -199,6 +201,7 @@ static int panicMode;
 static int afterRecovery;
 static int offendingIsName;
 static int missingBraceReported;
+static int statementHasError;
 
 static int parse_statement(int parent);
 static void parse_expression(int parent);
@@ -454,6 +457,7 @@ static void addError(int line, const char *message) {
 static void syntaxError(const char *format, ...) {
     char message[MESSAGE_MAX];
     va_list arguments;
+    statementHasError = 1;
     if (panicMode) {
         return;
     }
@@ -1075,6 +1079,7 @@ static void printTree(int node, size_t prefixLength, int isLast) {
 static void parseCollectedStatement(void) {
     char message[MESSAGE_MAX];
     int root;
+    int line;
     if (statementTooLong) {
         snprintf(message, MESSAGE_MAX, "statement is too long (more than %d tokens), it was not parsed.", MAX_STATEMENT_TOKENS);
         addError(statementLine[0], message);
@@ -1095,10 +1100,16 @@ static void parseCollectedStatement(void) {
         }
         nodeCount = 0;
         treeFull = 0;
+        statementHasError = 0;
+        line = tokenLine;
         root = parse_statement(-1);
         printTree(root, 0, 0);
         if (treeFull) {
             output(TREE_PIPE "(this statement is too large, some nodes are not shown)\n");
+        }
+        if (!statementHasError) {
+            snprintf(message, MESSAGE_MAX, DONE_RULE " " DONE_CHECK " LINE %d: DONE " DONE_RULE "\n", line);
+            output(message);
         }
     }
 }
