@@ -347,8 +347,12 @@ gcc -std=c99 -Wall -Wextra -o parser εpsilonSyntaxAnalyzer.c
 | Sample | Lexer | Parser |
 |---|---|---|
 | `sampleValidProgram.epl` | `No lexical error found. 464 tokens.` | `No syntax error found. The program is accepted.` |
-| `sampleSyntaxErrors.epl` | `No lexical error found. 270 tokens.` | `33 syntax error(s) found. The program is rejected.` |
-| `sampleLexicalErrors.epl` | `16 lexical error(s) found.` | `No syntax error found. The program is accepted.` |
+| `sampleSyntaxErrors.epl` | `No lexical error found. 490 tokens.` | `47 syntax error(s) found. The program is rejected.` |
+| `sampleLexicalErrors.epl` | `24 lexical error(s) found.` | `No syntax error found. The program is accepted.` |
+
+Both error samples are grouped by statement form (doc 3.4): every form has at
+least one invalid statement. `sampleSyntaxErrors.epl` also holds every
+syntax-only invalid example from the doc's tables, one error per marked line.
 
 The parser writes `Parse Tree.txt` next to the Symbol Table. On an old Windows
 console the tree symbols need UTF-8; the program switches the console to UTF-8
