@@ -174,6 +174,13 @@ static const char *tokenName[TOKEN_TYPE_COUNT] = {
 #define TREE_SPACE "    "
 #define TREE_ARROW " \xE2\x86\x92 "
 
+// The "done" marker printed after every statement that parsed with no syntax
+// error:  ══════════ ✓ LINE 4: DONE ══════════
+//   DONE_RULE   "══════════"  (ten double-line characters)
+//   DONE_CHECK  "✓"
+#define DONE_RULE "\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90\xE2\x95\x90"
+#define DONE_CHECK "\xE2\x9C\x93"
+
 // Fixed sizes. Every table below has a fixed size written in the source;
 // nothing is created or grown while the program runs (no malloc).
 #define ROW_MAX 4096
@@ -256,6 +263,10 @@ static int panicMode;
 static int afterRecovery;
 static int offendingIsName;
 static int missingBraceReported;
+
+// 1 when the statement being parsed had a syntax error (even one that was not
+// reported). Only a statement that ends with 0 gets the DONE marker.
+static int statementHasError;
 
 // These two call each other (a block holds statements, a statement holds
 // expressions), so they are declared before they are defined.
@@ -560,6 +571,8 @@ static void addError(int line, const char *message) {
 static void syntaxError(const char *format, ...) {
     char message[MESSAGE_MAX];
     va_list arguments;
+    // Any error, reported or not, means this statement does not get DONE.
+    statementHasError = 1;
     if (panicMode) {
         return;
     }
@@ -1262,9 +1275,13 @@ static void printTree(int node, size_t prefixLength, int isLast) {
 // PARSES THE STATEMENT IN THE BUFFER and prints its tree. After a recovery,
 // the buffer may still hold another statement, so it loops until the buffer
 // is used up. A } with no { is reported and skipped.
+// After the tree, a statement with no syntax error gets the DONE marker.
+// An if or while gets one marker for the whole statement, and only when
+// nothing inside its blocks had an error either.
 static void parseCollectedStatement(void) {
     char message[MESSAGE_MAX];
     int root;
+    int line;
     if (statementTooLong) {
         snprintf(message, MESSAGE_MAX, "statement is too long (more than %d tokens), it was not parsed.", MAX_STATEMENT_TOKENS);
         addError(statementLine[0], message);
@@ -1285,10 +1302,17 @@ static void parseCollectedStatement(void) {
         }
         nodeCount = 0;
         treeFull = 0;
+        statementHasError = 0;
+        // The line where the statement starts, shown in the marker.
+        line = tokenLine;
         root = parse_statement(-1);
         printTree(root, 0, 0);
         if (treeFull) {
             output(TREE_PIPE "(this statement is too large, some nodes are not shown)\n");
+        }
+        if (!statementHasError) {
+            snprintf(message, MESSAGE_MAX, DONE_RULE " " DONE_CHECK " LINE %d: DONE " DONE_RULE "\n", line);
+            output(message);
         }
     }
 }

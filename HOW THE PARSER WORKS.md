@@ -36,7 +36,9 @@ asks them. Example: `x = "hello" + 5` has a correct shape, so the parser accepts
    same folder) to write. Prints `<program>`, the root of the tree.
 2. **Repeats until the end of the file:**
    1. `collectStatement()` collects **one statement** into the statement buffer.
-   2. `parseCollectedStatement()` parses it and prints its tree.
+   2. `parseCollectedStatement()` parses it and prints its tree. If the
+      statement had no syntax error, it prints the DONE marker under the tree:
+      `══════════ ✓ LINE 4: DONE ══════════`
 3. **Prints all syntax errors in line order**, then the verdict:
    `No syntax error found. The program is accepted.` or
    `N syntax error(s) found. The program is rejected.`
@@ -153,6 +155,19 @@ Each statement's tree is built in fixed arrays (`nodeLabel`, `nodeFirstChild`,
 - `<...>` a non-terminal (a grammar rule), `TOKEN 'lexeme'` a leaf (a token)
 - `A → B` means **B is the only child of A** (the doc's convention in 3.4.5)
 
+**The DONE marker.** After the tree of every statement that parsed with no
+syntax error, the parser prints one line (not part of the tree):
+
+```
+══════════ ✓ LINE 4: DONE ══════════
+```
+
+`LINE 4` is the line where the statement starts. An `if` or `while` gets one
+marker for the whole statement (after its last `}`), and only when nothing
+inside its blocks had an error. A broken statement gets no marker; it ends with
+`<syntax error: rest of the statement is skipped>` instead. `syntaxError()`
+sets `statementHasError`, and `parseCollectedStatement()` checks it.
+
 **Fixed limits** (everything is a fixed-size array, nothing grows):
 
 | Limit | What happens when it is passed |
@@ -220,6 +235,7 @@ The real output:
 │   │   ├── ASSIGN '='
 │   │   └── <expression> → <or_expr> → ... → <primary> → INT_LIT '5'
 │   └── <terminator> → \n
+══════════ ✓ LINE 1: DONE ══════════
 ├── <statement>
 │   ├── <input_stmt> → KW_INPUT 'input'
 │   └── <syntax error: rest of the statement is skipped>
@@ -238,6 +254,7 @@ The real output:
 │   │   │   └── <terminator> → \n
 │   │   └── RBRACE '}'
 │   └── \n
+══════════ ✓ LINE 3: DONE ══════════
 └── EOF
 
 Syntax error on line 2: '(' expected after 'input'.
@@ -258,6 +275,7 @@ parsed.
 | Reads the Symbol Table one token at a time | Yes | `readRow()` reads one row with `fgets`; `readToken()` calls it once per token. |
 | Collects a statement until its terminator, then parses it | Yes | `collectStatement()` fills the buffer and stops at the terminator; then `parseCollectedStatement()` parses it. |
 | Outputs a parse tree | Yes | `printTree()`, on screen and in `Parse Tree.txt`. |
+| Shows when a statement is done | Yes | `parseCollectedStatement()` prints `══════════ ✓ LINE n: DONE ══════════` after each statement with no syntax error. |
 | Panic mode recovery | Yes | `syntaxError()` + `recoverFromError()`; `main()` keeps going until EOF. |
 | Shows the line of each error | Yes | every message is `Syntax error on line <n>: ...`, and all are listed in line order at the end. |
 | Short, clear messages | Yes | for example `'(' expected after 'input'.`, `condition expected after 'while'.` |
